@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/ioutil"
 	"strconv"
 	"strings"
@@ -84,7 +85,8 @@ func (c *config) init(configFilePath string) error {
 
 func parseEndpoints(allowedEndpoints string) map[string][]Endpoint {
 	endpoints := make(map[string][]Endpoint)
-	endpointsArray := strings.Split(allowedEndpoints, " ")
+	// split on any whitespace so that newline separated lists (YAML `|` blocks) work too
+	endpointsArray := strings.Fields(allowedEndpoints)
 	for _, endpoint := range endpointsArray {
 		if len(endpoint) > 0 {
 			endpointParts := strings.Split(endpoint, ":")
@@ -92,7 +94,12 @@ func parseEndpoints(allowedEndpoints string) map[string][]Endpoint {
 			domainName = dns.Fqdn(domainName)
 			port := 443 // default to 443
 			if len(endpointParts) > 1 {
-				port, _ = strconv.Atoi(endpointParts[1])
+				var err error
+				port, err = strconv.Atoi(endpointParts[1])
+				if err != nil || port < 1 || port > 65535 {
+					WriteLog(fmt.Sprintf("skipping allowed endpoint %q: invalid port %q", endpoint, endpointParts[1]))
+					continue
+				}
 			}
 			endpoints[domainName] = append(endpoints[domainName], Endpoint{domainName: domainName, port: port})
 		}
